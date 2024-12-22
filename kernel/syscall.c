@@ -10,8 +10,14 @@
 #include "string.h"
 #include "process.h"
 #include "util/functions.h"
+#include "elf.h"
 
 #include "spike_interface/spike_utils.h"
+
+
+extern elf_symbol symbols[64];
+extern char sym_names[64][32];
+extern int sym_count;
 
 //
 // implement the SYS_user_print syscall
@@ -20,6 +26,13 @@ ssize_t sys_user_print(const char* buf, size_t n) {
   sprint(buf);
   return 0;
 }
+
+//进入elf中进行输出
+ssize_t sys_fzh_print_backtrace(uint64 print_depth){
+  elf_fzh_print_backtrace(print_depth);
+  return 0;
+}
+
 
 //
 // implement the SYS_user_exit syscall
@@ -41,6 +54,8 @@ long do_syscall(long a0, long a1, long a2, long a3, long a4, long a5, long a6, l
       return sys_user_print((const char*)a1, a2);
     case SYS_user_exit:
       return sys_user_exit(a1);
+    case SYS_FZH_PRINT_BACKTRACE:
+      return sys_fzh_print_backtrace(a1);
     default:
       panic("Unknown syscall %ld \n", a0);
   }
