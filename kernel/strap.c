@@ -40,7 +40,7 @@ void handle_mtimer_trap() {
   // field in sip register.
   // hint: use write_csr to disable the SIP_SSIP bit in sip.
   g_ticks++;
-
+  // write_csr(sip,read_csr(sip) & (~SIP_SSIP));
   unsigned long __tmp;                                              
   asm volatile("csrrc %0, sip, %1" : "=r"(__tmp) : "rK"(0x2));     
   __tmp;  // __tmp 会保存清除之前的 sip 寄存器值
@@ -60,7 +60,7 @@ void handle_user_page_fault(uint64 mcause, uint64 sepc, uint64 stval) {
       // dynamically increase application stack.
       // hint: first allocate a new physical page, and then, maps the new page to the
       // virtual address that causes the page fault.
-      panic( "You need to implement the operations that actually handle the page fault in lab2_3.\n" );
+      map_pages(current->pagetable,ROUNDDOWN(stval,PGSIZE),PGSIZE,(uint64)alloc_page(),prot_to_type(PROT_READ|PROT_WRITE,1));
 
       break;
     default:
