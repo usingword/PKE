@@ -103,6 +103,10 @@ int free_process( process* proc );
 // fork a child from parent
 int do_fork(process* parent);
 
+int wait_deal(int pid);
+
+bool is_parent(process *fa,process child);
+
 // current running process
 extern process* current;
 

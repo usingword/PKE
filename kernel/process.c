@@ -196,7 +196,8 @@ int do_fork( process* parent)
 
         // convert free_pages_address into a filter to skip reclaimed blocks in the heap
         // when mapping the heap blocks
-        int free_block_filter[MAX_HEAP_PAGES];
+        {
+          int free_block_filter[MAX_HEAP_PAGES];
         memset(free_block_filter, 0, MAX_HEAP_PAGES);
         uint64 heap_bottom = parent->user_heap.heap_bottom;
         for (int i = 0; i < parent->user_heap.free_pages_count; i++) {
@@ -221,6 +222,7 @@ int do_fork( process* parent)
         // copy the heap manager from parent to child
         memcpy((void*)&child->user_heap, (void*)&parent->user_heap, sizeof(parent->user_heap));
         break;
+        }
       case CODE_SEGMENT:
         // TODO (lab3_1): implment the mapping of child code segment to parent's
         // code segment.
@@ -244,8 +246,24 @@ int do_fork( process* parent)
         child->mapped_info[child->total_mapped_region].seg_type = CODE_SEGMENT;
         child->total_mapped_region++;
         }
-        
         break;
+        case DATA_SEGMENT:
+        {
+           for( int j=0; j<parent->mapped_info[i].npages; j++ ){
+                uint64 addr = lookup_pa(parent->pagetable, parent->mapped_info[i].va+j*PGSIZE);
+                char *newaddr = alloc_page();
+                memcpy(newaddr, (void *)addr, PGSIZE);
+                map_pages(child->pagetable, parent->mapped_info[i].va+j*PGSIZE, PGSIZE,
+                          (uint64)newaddr, prot_to_type(PROT_WRITE | PROT_READ, 1));
+            }
+
+            // after mapping, register the vm region (do not delete codes below!)
+            child->mapped_info[child->total_mapped_region].va = parent->mapped_info[i].va;
+            child->mapped_info[child->total_mapped_region].npages =
+                    parent->mapped_info[i].npages;
+            child->mapped_info[child->total_mapped_region].seg_type = DATA_SEGMENT;
+            child->total_mapped_region++;
+        }break;
     }
   }
 
@@ -255,4 +273,41 @@ int do_fork( process* parent)
   insert_to_ready_queue( child );
 
   return child->pid;
+}
+bool is_parent(process *fa,process child){
+  if(child.parent!=fa)
+    return 0;
+  else  return 1;
+}
+int wait_deal(int pid){
+  if((!pid) || pid<-1 || pid>=NPROC) return -1;
+  if(pid>=0 && !is_parent(current,procs[pid])) return -1;
+  if(pid>=0 && is_parent(current,procs[pid])){
+        if(procs[pid].status == ZOMBIE){
+            procs[pid].status = FREE;
+            return pid;
+        }else{
+            insert_to_block_queue(current);
+            schedule();
+            return -1;
+        }
+  }
+  if(pid==-1){
+    int wait_cd=0;
+    for(int i=0;i<NPROC;i++){
+      if(is_parent(current,procs[i])){
+        wait_cd=1;
+        if(procs[i].status==ZOMBIE){
+          procs[i].status=FREE;
+          return i;
+        }
+      }
+    }
+    if(wait_cd){
+          insert_to_block_queue(current);
+          schedule();
+          return -1;
+    }
+  }
+  return -1;
 }
