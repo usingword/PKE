@@ -4,7 +4,7 @@
 #include "spike_interface/spike_file.h"
 #include "util/types.h"
 #include "vfs.h"
-
+// #include "vmm.h"
 //
 // file operations
 //
@@ -23,6 +23,7 @@ int do_closedir(int fd);
 
 int do_link(char *oldpath, char *newpath);
 int do_unlink(char *path);
+
 
 void fs_init(void);
 

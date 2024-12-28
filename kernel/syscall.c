@@ -90,7 +90,8 @@ ssize_t sys_user_yield() {
   // hint: the functionality of yield is to give up the processor. therefore,
   // we should set the status of currently running process to READY, insert it in
   // the rear of ready queue, and finally, schedule a READY process to run.
-  panic( "You need to implement the yield syscall in lab3_2.\n" );
+  insert_to_ready_queue(current);
+  schedule();
 
   return 0;
 }
@@ -100,7 +101,21 @@ ssize_t sys_user_yield() {
 //
 ssize_t sys_user_open(char *pathva, int flags) {
   char* pathpa = (char*)user_va_to_pa((pagetable_t)(current->pagetable), pathva);
-  return do_open(pathpa, flags);
+  char path[30];
+  if(pathpa[0] == '.' && pathpa[1] == '/'){
+      path[0] = '/';
+      strcat(path,current->pfiles->cwd->name);
+      strcat(path,pathpa + 1);
+  }else if(pathpa[0] == '.' && pathpa[1] == '.'){
+      path[0] = '/';
+      strcat(path,current->pfiles->cwd->parent->name);
+      if(pathpa[2] == '/'){
+          strcat(path,pathpa + 3);
+      }
+  }else{
+      strcpy(path,pathpa);
+  }
+  return do_open(path, flags);
 }
 
 //
@@ -213,6 +228,39 @@ ssize_t sys_user_unlink(char * vfn){
   return do_unlink(pfn);
 }
 
+ssize_t sys_user_rcwd(char* pathva){
+    char path[30]={0};
+    if(current->pfiles->cwd->name[0] != '/') path[0] = '/';
+    strcat(path,current->pfiles->cwd->name);
+    strcpy(user_va_to_pa(current->pagetable,(void*)pathva),path);
+    return 0;
+}
+
+ssize_t sys_user_ccwd(char* pathva){
+    char * pathpa = (char*)user_va_to_pa((pagetable_t)(current->pagetable), pathva);
+    char path[30];
+    if(pathpa[0]=='.'){
+      if(pathpa[1]=='.'){
+        current->pfiles->cwd = current->pfiles->cwd->parent;
+        if(strlen(pathpa)>=3)
+        {
+          strcpy(path,pathpa + 3);
+          current->pfiles->cwd = hash_get_dentry(current->pfiles->cwd,path);
+        }
+        
+      }else{
+        strcpy(path,pathpa+2);
+        current->pfiles->cwd = hash_get_dentry(current->pfiles->cwd,path);
+      }
+    }
+    else{
+      if(pathpa[0]=='/')  strcpy(path,pathpa+1);
+      else  strcpy(path,pathpa);
+      current->pfiles->cwd=hash_get_dentry(current->pfiles->cwd,path);
+    }
+    return 0;
+}
+
 //
 // [a0]: the syscall number; [a1] ... [a7]: arguments to the syscalls.
 // returns the code of success, (e.g., 0 means success, fail for otherwise)
@@ -261,6 +309,10 @@ long do_syscall(long a0, long a1, long a2, long a3, long a4, long a5, long a6, l
       return sys_user_link((char *)a1, (char *)a2);
     case SYS_user_unlink:
       return sys_user_unlink((char *)a1);
+      case SYS_user_rcwd:
+          return sys_user_rcwd((char *)a1);
+      case SYS_user_ccwd:
+          return sys_user_ccwd((char *)a1);
     default:
       panic("Unknown syscall %ld \n", a0);
   }
