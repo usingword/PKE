@@ -6,9 +6,62 @@
 #include "process.h"
 #include "strap.h"
 #include "syscall.h"
-
+#include "string.h"
 #include "spike_interface/spike_utils.h"
-
+static void s_get_wrong() {
+  //我现在要读取current中的file，dir和line
+  //current是一个process结构体，里面有一个char **dir，一个code_file *file，一个addr_line *line
+    //出错地址
+    uint64 epc = read_csr(sepc);
+    process *p = current;
+    char **dir = p->dir;
+    code_file *file = p->file;
+    addr_line *current_line = p->line;
+    int line_ind = p->line_ind;
+    //根据epc找到对应的行号
+    int i=0;
+    for(i=0;i<line_ind,current_line->addr<=epc;i++,current_line++){
+      if (current_line->addr == epc) {
+        break;
+      }
+    }
+    if (i == line_ind) {
+      panic("Wrong at unknown place\n");
+    }
+    //找到对应的文件
+    code_file *current_file = file + current_line->file;
+    sprint("Runtime error at %s/%s:%d\n",dir[current_file->dir],current_file->file,current_line->line);
+    
+    //打开对应文件输出对应出错行的内容
+    //readonly
+    char *filename = dir[current_file->dir];
+    int size = strlen(filename);
+    filename[size] = '/';
+    strcpy(filename+size+1,current_file->file);
+    // sprint("filename:%s\n",filename);
+  
+    spike_file_t *f = spike_file_open(filename, 0, 0);
+    
+    char buf[10000];
+    spike_file_read(f, (void *)buf, sizeof(buf));
+  
+    int line_file=0;
+    int fp=0;
+    while(line_file<(current_line->line-1)){
+      fp++;
+      if(buf[fp]=='\n'){ line_file++; }
+    }
+    fp++;
+    int st=0;
+    char ans[1000];
+    while(buf[fp]!='\n'){
+      ans[st++]=buf[fp];
+      fp++;
+    }
+    ans[st]='\0';
+    sprint("%s\n",ans);
+    spike_file_close(f);
+  }
 //
 // handling the syscalls. will call do_syscall() defined in kernel/syscall.c
 //
@@ -52,6 +105,7 @@ void handle_mtimer_trap() {
 void smode_trap_handler(void) {
   // make sure we are in User mode before entering the trap handling.
   // we will consider other previous case in lab1_3 (interrupt).
+  s_get_wrong();
   if ((read_csr(sstatus) & SSTATUS_SPP) != 0) panic("usertrap: not from user mode");
 
   assert(current);

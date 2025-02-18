@@ -94,6 +94,13 @@ static inline int supports_extension(char ext) {
   return read_const_csr(misa) & (1 << (ext - 'A'));
 }
 
+// read the CSR register
+//具体是干什么的
+//1.首先是一个宏定义，用于读取CSR寄存器的值
+//2.通过asm volatile("csrr %0, " #reg : "=r"(__tmp))这个语句，将寄存器的值读取到__tmp中
+//3.返回__tmp
+//4.这个宏定义的作用是读取CSR寄存器的值
+
 #define read_csr(reg)                             \
   ({                                              \
     unsigned long __tmp;                          \
