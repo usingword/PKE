@@ -28,7 +28,7 @@ static void m_get_wrong() {
   sprint("Runtime error at %s/%s:%d\n",dir[current_file->dir],current_file->file,current_line->line);
   
   //打开对应文件输出对应出错行的内容
-  //readonly
+
   char *filename = dir[current_file->dir];
   int size = strlen(filename);
   filename[size] = '/';
