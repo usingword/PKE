@@ -57,6 +57,85 @@ uint64 sys_user_free_page(uint64 va) {
   return 0;
 }
 
+void get_free_tot(){
+  for(int i=0;i<current->now_page;i++){
+    if(current->free_page_list[i].addr + current->free_page_list[i].size == current->free_page_list[i+1].addr){
+      current->free_page_list[i].size += current->free_page_list[i+1].size;
+      for(int j=i+1;j<current->now_page;j++){
+        current->free_page_list[j] = current->free_page_list[j+1];
+      }
+      current->now_page--;
+    }
+  }
+}
+
+uint64 sys_user_better_malloc(int size){
+  if(current->falg==0){
+    void* pa = alloc_page();
+    uint64 va = g_ufree_page;
+    g_ufree_page += PGSIZE;
+    user_vm_map((pagetable_t)current->pagetable, va, PGSIZE, (uint64)pa,
+    prot_to_type(PROT_WRITE | PROT_READ, 1));
+    // sprint("%d\n",current->free_page_list[0].addr);
+    (current->free_page_list[0]).addr = va;
+    // sprint("here is right\n");
+    (current->free_page_list[0]).size = PGSIZE;
+    current->now_page = 0;
+    current->va_start = va;
+    current->va_size[0] = PGSIZE;
+    current->falg = 1;
+  }
+  
+  int flag=0;
+  int pos=0;
+  for(int i=0;i<=current->now_page;i++){
+    if(current->free_page_list[i].size>=size){
+      pos = i;
+      flag=1;
+      break;
+    }
+  }
+  if(!flag){
+    sprint("cross page\n");
+    sys_user_exit(0);
+    return 0;
+  }
+  else{
+    uint64 va = current->free_page_list[pos].addr;
+    current->free_page_list[pos].addr += size;
+    current->free_page_list[pos].size -= size;
+
+    if(current->free_page_list[pos].size==0){
+      for(int i=pos;i<current->now_page;i++){
+        current->free_page_list[i] = current->free_page_list[i+1];
+      }
+      current->now_page--;
+    }
+    else{
+      current->va_size[va - current->va_start] = size;
+    }
+    
+    return va;
+  }
+}
+uint64 sys_user_better_free(uint64 va) {
+  int pos = 0;
+  while(pos < current->now_page && current->free_page_list[pos].addr < va){
+    pos++;
+  }
+  //直接插入，最后再用函数合并空闲快
+  for(int i=current->now_page+1;i>pos;i--){
+    current->free_page_list[i] = current->free_page_list[i-1];
+  }
+  current->now_page++;
+  current->free_page_list[pos].addr = va;
+  current->free_page_list[pos].size = current->va_size[va - current->va_start];
+
+  //合并空闲块
+  get_free_tot();
+
+  return 0;
+}
 //
 // [a0]: the syscall number; [a1] ... [a7]: arguments to the syscalls.
 // returns the code of success, (e.g., 0 means success, fail for otherwise)
@@ -72,6 +151,10 @@ long do_syscall(long a0, long a1, long a2, long a3, long a4, long a5, long a6, l
       return sys_user_allocate_page();
     case SYS_user_free_page:
       return sys_user_free_page(a1);
+    case SYS_better_free:
+      return sys_user_better_free(a1);
+    case SYS_better_malloc:
+      return sys_user_better_malloc(a1);
     default:
       panic("Unknown syscall %ld \n", a0);
   }

@@ -3,6 +3,11 @@
 
 #include "riscv.h"
 
+typedef struct free_page_t {
+  uint64 addr;
+  uint64 size;
+}free_page_desk;
+
 typedef struct trapframe_t {
   // space to store context (all common registers)
   /* offset:0   */ riscv_regs regs;
@@ -26,6 +31,13 @@ typedef struct process_t {
   pagetable_t pagetable;
   // trapframe storing the context of a (User mode) process.
   trapframe* trapframe;
+
+  free_page_desk free_page_list[PGSIZE];
+  uint64 now_page;
+  uint64 va_start;
+  uint64 va_size[PGSIZE];
+  uint64 falg;
+
 }process;
 
 // switch to run user app
