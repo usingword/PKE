@@ -11,7 +11,7 @@ int main(void) {
     p[i] = naive_malloc();
     int *pi = p[i];
     *pi = BASE + i;
-    printu("=== user alloc 0 @ vaddr 0x%x\n", p[i]);
+     printu("=== user alloc 0 @ vaddr 0x%x\n", p[i]);
   }
 
   for (int i = 0; i < N; i++) {
