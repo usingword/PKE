@@ -25,7 +25,8 @@ extern void return_to_user(trapframe *, uint64 satp);
 // trap_sec_start points to the beginning of S-mode trap segment (i.e., the entry point
 // of S-mode trap vector).
 extern char trap_sec_start[];
-
+int sem_num = 0;
+int signal_sem[32];
 // process pool. added @lab3_1
 process procs[NPROC];
 
@@ -255,4 +256,18 @@ int do_fork( process* parent)
   insert_to_ready_queue( child );
 
   return child->pid;
+}
+void sem_creat(int id){
+    sem_num++;
+    signal_sem[sem_num]=id;
+}
+
+void check_proc(int sem){
+  for(int i=0;i<NPROC;i++){
+      if(procs[i].signal_wait == sem ){
+        procs[i].signal_wait = 0;
+        procs[i].status=READY;
+        insert_to_ready_queue(&procs[i]);
+      }
+  }
 }

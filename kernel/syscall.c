@@ -100,6 +100,42 @@ ssize_t sys_user_yield() {
 // [a0]: the syscall number; [a1] ... [a7]: arguments to the syscalls.
 // returns the code of success, (e.g., 0 means success, fail for otherwise)
 //
+
+int sys_user_sem_new(int sem) {
+  //为系统设置一个信号量
+  sem_creat(sem);
+  // sprint("%d %d %d\n",sem_num,sem,(sem_num<<5) | sem);
+  return ((sem_num<<16) | sem);
+}
+
+ssize_t sys_user_sem_p(int sem) {
+  //信号量P操作
+  //高16位为名字
+  //低16位为信号量的值
+  // sprint("sem: %d\n",sem);
+  int num = sem>>16;
+  int id = sem&0xffff;
+  // sprint("sem: %d ; num: %d ; id: %d\n",sem,num,id);
+  signal_sem[num]--;
+  if(signal_sem[num]<0){
+    current->status=BLOCKED;
+    current->signal_wait=num;
+    schedule();
+  }
+  return 0;
+}
+
+ssize_t sys_user_sem_v(int sem) {
+  //信号量V操作
+  int num = sem>>16;
+  int id = sem&0xffff;
+
+  signal_sem[num]++;
+  if(signal_sem[num]>=0)
+    check_proc(num);
+  return 0;
+}
+
 long do_syscall(long a0, long a1, long a2, long a3, long a4, long a5, long a6, long a7) {
   switch (a0) {
     case SYS_user_print:
@@ -115,6 +151,15 @@ long do_syscall(long a0, long a1, long a2, long a3, long a4, long a5, long a6, l
       return sys_user_fork();
     case SYS_user_yield:
       return sys_user_yield();
+    case SYS_user_sem_p:
+    {
+      // sprint("a1: %d\n",a1);
+      return sys_user_sem_p(a1);
+    }
+    case SYS_user_sem_v:
+      return sys_user_sem_v(a1);
+    case SYS_user_sem_new:
+      return sys_user_sem_new(a1);
     default:
       panic("Unknown syscall %ld \n", a0);
   }

@@ -18,6 +18,11 @@ typedef struct trapframe_t {
   /* offset:272 */ uint64 kernel_satp;
 }trapframe;
 
+typedef struct signal_t {
+  short signal_id;
+  short signal_num;
+}signal_p;
+
 // riscv-pke kernel supports at most 32 processes
 #define NPROC 32
 // maximum number of pages in a process's heap
@@ -89,6 +94,8 @@ typedef struct process_t {
 
   // accounting. added @lab3_3
   int tick_count;
+  
+  int signal_wait;
 }process;
 
 // switch to run user app
@@ -103,7 +110,13 @@ int free_process( process* proc );
 // fork a child from parent
 int do_fork(process* parent);
 
+void sem_creat(int sem);
+
+void check_proc(int sem);
+
 // current running process
 extern process* current;
 
+extern int sem_num;
+extern int signal_sem[32];
 #endif

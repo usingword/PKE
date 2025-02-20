@@ -51,6 +51,7 @@ void schedule() {
     for( int i=0; i<NPROC; i++ )
       if( (procs[i].status != FREE) && (procs[i].status != ZOMBIE) ){
         should_shutdown = 0;
+        // sprint("running %d ",RUNNING);
         sprint( "ready queue empty, but process %d is not in free/zombie state:%d\n", 
           i, procs[i].status );
       }
@@ -62,7 +63,8 @@ void schedule() {
       panic( "Not handled: we should let system wait for unfinished processes.\n" );
     }
   }
-
+  // current->status = READY;
+  
   current = ready_queue_head;
   assert( current->status == READY );
   ready_queue_head = ready_queue_head->queue_next;
