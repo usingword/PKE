@@ -92,10 +92,10 @@ int s_start(void) {
        // build the kernel page table
        kern_vm_init();
        // now, switch to paging mode by turning on paging (SV39)
-       
+        enable_paging();
   }
   sync_barrier(&countt,NCPU);
-       enable_paging();
+      
        // the code now formally works in paging mode, meaning the page table is now in use.
        // sprint("kernel page table is on \n");
   // the application code (elf) is first loaded into memory, and then put into execution

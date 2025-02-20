@@ -32,12 +32,12 @@ ssize_t sys_user_print(const char* buf, size_t n) {
 // implement the SYS_user_exit syscall
 //
 ssize_t sys_user_exit(uint64 code) {
-  sprint("hartid = %d: User exit with code:%d.\n", read_tp(),code);
+  sprint("hartid = %d: User exit with code: %d.\n", read_tp(),code);
   sync_barrier(&counter,NCPU);
   if(read_tp() == 0) {
       // in lab1, PKE considers only one app (one process).
       // therefore, shutdown the system when the app calls exit()
-      sprint("hartid = %d: shutdown with code:%d.\n", read_tp(), code);
+      sprint("hartid = %d: shutdown with code: %d.\n", read_tp(), code);
       shutdown(code);
   }
   return 0;

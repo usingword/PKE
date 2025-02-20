@@ -30,16 +30,16 @@ static void handle_syscall(trapframe *tf) {
 
 //
 // global variable that store the recorded "ticks". added @lab1_3
-static uint64 g_ticks[2] = {0,0};
+static uint64 g_ticks=0;
 //
 // added @lab1_3
 //
 void handle_mtimer_trap() {
-  sprint("Ticks %d\n", g_ticks[read_tp()]);
+  sprint("Ticks %d\n", g_ticks);
   // TODO (lab1_3): increase g_ticks to record this "tick", and then clear the "SIP"
   // field in sip register.
   // hint: use write_csr to disable the SIP_SSIP bit in sip.
-  g_ticks[read_tp()]++;
+  g_ticks++;
   // write_csr(sip,read_csr(sip) & (~SIP_SSIP));
   unsigned long __tmp;                                              
   asm volatile("csrrc %0, sip, %1" : "=r"(__tmp) : "rK"(0x2));     
@@ -77,10 +77,10 @@ void smode_trap_handler(void) {
   // make sure we are in User mode before entering the trap handling.
   // we will consider other previous case in lab1_3 (interrupt).
   if ((read_csr(sstatus) & SSTATUS_SPP) != 0) panic("usertrap: not from user mode");
-
-  assert(current[read_tp()]);
+  uint64 hart_id = read_tp();
+  assert(current[hart_id]);
   // save user process counter.
-  current[read_tp()]->trapframe->epc = read_csr(sepc);
+  current[hart_id]->trapframe->epc = read_csr(sepc);
 
   // if the cause of trap is syscall from user application.
   // read_csr() and CAUSE_USER_ECALL are macros defined in kernel/riscv.h
@@ -89,7 +89,7 @@ void smode_trap_handler(void) {
   // use switch-case instead of if-else, as there are many cases since lab2_3.
   switch (cause) {
     case CAUSE_USER_ECALL:
-      handle_syscall(current[read_tp()]->trapframe);
+      handle_syscall(current[hart_id]->trapframe);
       break;
     case CAUSE_MTIMER_S_TRAP:
       handle_mtimer_trap();
@@ -108,5 +108,5 @@ void smode_trap_handler(void) {
   }
 
   // continue (come back to) the execution of current process.
-  switch_to(current[read_tp()]);
+  switch_to(current[hart_id]);
 }
