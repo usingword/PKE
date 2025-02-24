@@ -14,7 +14,7 @@
 #include "spike_interface/spike_utils.h"
 #include "util/functions.h"
 #include "util/string.h"
-
+#include "elf.h"
 //
 // initialize file system
 //
@@ -220,4 +220,14 @@ int do_link(char *oldpath, char *newpath) {
 //
 int do_unlink(char *path) {
   return vfs_unlink(path);
+}
+
+int do_exec(char *path) {
+  process *proc = exec_alloc_process();
+  exec_elf(path, proc);
+  process *temp = current;
+  current = proc;
+  free_process(temp);
+  switch_to(current);
+  return 0;
 }

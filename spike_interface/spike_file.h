@@ -11,6 +11,13 @@ typedef struct file_t {
   uint32 refcnt;
 } spike_file_t;
 
+struct file {
+  int status;
+  int readable;
+  int writable;
+  int offset;
+  struct dentry *f_dentry;
+};
 extern spike_file_t spike_files[];
 
 #define MAX_FILES 128
