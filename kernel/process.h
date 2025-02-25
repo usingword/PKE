@@ -106,8 +106,12 @@ process* alloc_process();
 int free_process( process* proc );
 // fork a child from parent
 int do_fork(process* parent);
-
+process *exec_alloc_process();
+bool is_parent(process *fa,process child);
+int wait_deal(int pid);
 // current running process
+extern int waitid[64];
+void wakeup_parent(process *proc);
 extern process* current;
-
+void reset_process(process *proc);
 #endif

@@ -23,7 +23,7 @@ int do_closedir(int fd);
 
 int do_link(char *oldpath, char *newpath);
 int do_unlink(char *path);
-
+int do_exec(char *path,char *value);
 void fs_init(void);
 
 // data structure that manages all openned files in a PCB
@@ -36,5 +36,5 @@ typedef struct proc_file_management_t {
 proc_file_management *init_proc_file_management(void);
 
 void reclaim_proc_file_management(proc_file_management *pfiles);
-
+proc_file_management *init_proc_file_management_no_print(void);
 #endif

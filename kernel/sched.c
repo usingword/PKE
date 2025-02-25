@@ -6,7 +6,7 @@
 #include "spike_interface/spike_utils.h"
 
 process* ready_queue_head = NULL;
-
+process* block_queue_head = NULL;
 //
 // insert a process, proc, into the END of ready queue.
 //
@@ -34,7 +34,48 @@ void insert_to_ready_queue( process* proc ) {
 
   return;
 }
+// void insert_to_block_queue(process* proc){
+//   if( block_queue_head == NULL ){
+//       proc->status = BLOCKED;
+//       proc->queue_next = NULL;
+//       block_queue_head = proc;
+//     return;
+//   }
+//   process *p;
+//   for( p=block_queue_head; p->queue_next!=NULL; p=p->queue_next )
+//     if( p == proc ) return; 
+//   if( p==proc ) return;
+//   p->queue_next = proc;
+//   proc->status = BLOCKED;
+//   proc->queue_next = NULL;
 
+//   return ;
+// }
+// void wakeup_parent(process* proc){
+//   if(block_queue_head==NULL) return ;
+//   process* p=block_queue_head;
+//   process* pre=p;
+//   process* awake=NULL;
+//   while(p!=NULL && proc->parent!=p)
+//   {
+//     pre=p;
+//     p=p->queue_next;
+//   }
+//   if(p==NULL) return ;
+//   if(p==pre){
+//     awake=p;
+//     block_queue_head=p->queue_next;
+//     awake->status=READY;
+//     insert_to_ready_queue(awake);
+//     return ;
+//   }else{
+//     pre->queue_next=p->queue_next;
+//     awake=p;
+//     awake->status=READY;
+//     insert_to_ready_queue(awake);
+//     return ;
+//   }
+// }
 //
 // choose a proc from the ready queue, and put it to run.
 // note: schedule() does not take care of previous current process. If the current

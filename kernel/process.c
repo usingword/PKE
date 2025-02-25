@@ -21,7 +21,7 @@
 //Two functions defined in kernel/usertrap.S
 extern char smode_trap_vector[];
 extern void return_to_user(trapframe *, uint64 satp);
-
+int waitid[64] = {};
 // trap_sec_start points to the beginning of S-mode trap segment (i.e., the entry point
 // of S-mode trap vector).
 extern char trap_sec_start[];
@@ -158,7 +158,71 @@ process* alloc_process() {
   // return after initialization.
   return &procs[i];
 }
+process *exec_alloc_process(){
+  // locate the first usable process structure
+  int i;
+  for( i=0; i<NPROC; i++ )
+    if( procs[i].status == FREE ) break;
+  if( i>=NPROC ){
+    panic( "cannot find any free process structure.\n" );
+    return 0;
+  }
+  // init proc[i]'s vm space
+  procs[i].trapframe = (trapframe *)alloc_page();  //trapframe, used to save context
+  memset(procs[i].trapframe, 0, sizeof(trapframe));
 
+  // page directory
+  procs[i].pagetable = (pagetable_t)alloc_page();
+  memset((void *)procs[i].pagetable, 0, PGSIZE);
+
+  procs[i].kstack = (uint64)alloc_page() + PGSIZE;   //user kernel stack top
+  uint64 user_stack = (uint64)alloc_page();       //phisical address of user stack bottom
+  procs[i].trapframe->regs.sp = USER_STACK_TOP;  //virtual address of user stack top
+
+  // allocates a page to record memory regions (segments)
+  procs[i].mapped_info = (mapped_region*)alloc_page();
+  memset( procs[i].mapped_info, 0, PGSIZE );
+
+  // map user stack in userspace
+  user_vm_map((pagetable_t)procs[i].pagetable, USER_STACK_TOP - PGSIZE, PGSIZE,
+    user_stack, prot_to_type(PROT_WRITE | PROT_READ, 1));
+  procs[i].mapped_info[STACK_SEGMENT].va = USER_STACK_TOP - PGSIZE;
+  procs[i].mapped_info[STACK_SEGMENT].npages = 1;
+  procs[i].mapped_info[STACK_SEGMENT].seg_type = STACK_SEGMENT;
+
+  // map trapframe in user space (direct mapping as in kernel space).
+  user_vm_map((pagetable_t)procs[i].pagetable, (uint64)procs[i].trapframe, PGSIZE,
+    (uint64)procs[i].trapframe, prot_to_type(PROT_WRITE | PROT_READ, 0));
+  procs[i].mapped_info[CONTEXT_SEGMENT].va = (uint64)procs[i].trapframe;
+  procs[i].mapped_info[CONTEXT_SEGMENT].npages = 1;
+  procs[i].mapped_info[CONTEXT_SEGMENT].seg_type = CONTEXT_SEGMENT;
+
+  // map S-mode trap vector section in user space (direct mapping as in kernel space)
+  // we assume that the size of usertrap.S is smaller than a page.
+  user_vm_map((pagetable_t)procs[i].pagetable, (uint64)trap_sec_start, PGSIZE,
+    (uint64)trap_sec_start, prot_to_type(PROT_READ | PROT_EXEC, 0));
+  procs[i].mapped_info[SYSTEM_SEGMENT].va = (uint64)trap_sec_start;
+  procs[i].mapped_info[SYSTEM_SEGMENT].npages = 1;
+  procs[i].mapped_info[SYSTEM_SEGMENT].seg_type = SYSTEM_SEGMENT;
+
+  // initialize the process's heap manager
+  procs[i].user_heap.heap_top = USER_FREE_ADDRESS_START;
+  procs[i].user_heap.heap_bottom = USER_FREE_ADDRESS_START;
+  procs[i].user_heap.free_pages_count = 0;
+
+  // map user heap in userspace
+  procs[i].mapped_info[HEAP_SEGMENT].va = USER_FREE_ADDRESS_START;
+  procs[i].mapped_info[HEAP_SEGMENT].npages = 0;  // no pages are mapped to heap yet.
+  procs[i].mapped_info[HEAP_SEGMENT].seg_type = HEAP_SEGMENT;
+
+  procs[i].total_mapped_region = 4;
+
+  // initialize files_struct
+  procs[i].pfiles = init_proc_file_management();
+
+  // return after initialization.
+  return &procs[i];
+}
 //
 // reclaim a process. added @lab3_1
 //
@@ -200,7 +264,8 @@ int do_fork( process* parent)
 
         // convert free_pages_address into a filter to skip reclaimed blocks in the heap
         // when mapping the heap blocks
-        int free_block_filter[MAX_HEAP_PAGES];
+        {
+          int free_block_filter[MAX_HEAP_PAGES];
         memset(free_block_filter, 0, MAX_HEAP_PAGES);
         uint64 heap_bottom = parent->user_heap.heap_bottom;
         for (int i = 0; i < parent->user_heap.free_pages_count; i++) {
@@ -224,6 +289,7 @@ int do_fork( process* parent)
 
         // copy the heap manager from parent to child
         memcpy((void*)&child->user_heap, (void*)&parent->user_heap, sizeof(parent->user_heap));
+        }
         break;
       case CODE_SEGMENT:
         // TODO (lab3_1): implment the mapping of child code segment to parent's
@@ -239,7 +305,7 @@ int do_fork( process* parent)
           user_vm_map((pagetable_t)child->pagetable,parent->mapped_info[i].va,PGSIZE * parent->mapped_info[i].npages,
                         lookup_pa(parent->pagetable,parent->mapped_info[i].va),
                         prot_to_type(PROT_READ | PROT_EXEC,1));
-          sprint("do_fork map code segment at pa:%p of parent to child at va:%p.\n", lookup_pa(parent->pagetable,parent->mapped_info[i].va),
+          sprint("do_fork map code segment at pa:%x of parent to child at va:%x.\n", lookup_pa(parent->pagetable,parent->mapped_info[i].va),
                parent->mapped_info[i].va);
         // after mapping, register the vm region (do not delete codes below!)
         child->mapped_info[child->total_mapped_region].va = parent->mapped_info[i].va;
@@ -259,4 +325,123 @@ int do_fork( process* parent)
   insert_to_ready_queue( child );
 
   return child->pid;
+}
+bool is_parent(process *fa,process child){
+  if(child.parent!=fa)
+    return 0;
+  else  return 1;
+}
+int wait_deal(int pid){
+  if((!pid) || pid<-1 || pid>=NPROC) return -1;
+  if(pid>=0 && !is_parent(current,procs[pid])) return -1;
+  if(pid>=0 && is_parent(current,procs[pid])){
+        if(procs[pid].status == ZOMBIE){
+            procs[pid].status = FREE;
+            return pid;
+        }else{
+            current->status = BLOCKED;
+            // insert_to_block_queue(current);
+            waitid[current->pid] = pid;
+            schedule();
+            return -1;
+        }
+  }
+  if(pid==-1){
+    int wait_cd=0;
+    for(int i=0;i<NPROC;i++){
+      if(is_parent(current,procs[i])){
+        wait_cd=1;
+        if(procs[i].status==ZOMBIE){
+          procs[i].status=FREE;
+          return i;
+        }
+      }
+    }
+    if(wait_cd){
+          current->status = BLOCKED; 
+          waitid[current->pid] = 7777;
+            // insert_to_block_queue(current);
+          schedule();
+         
+          return -1;
+    }
+  }
+  return -1;
+}
+void wakeup_parent(process *proc){
+  for(int i=0;i<NPROC;i++){
+    if(&procs[i] == proc->parent)
+    {
+      if(waitid[procs[i].pid] == 7777 || waitid[procs[i].pid] == proc->pid){
+        procs[i].status = READY;
+        insert_to_ready_queue(&procs[i]);
+        waitid[procs[i].pid] = -2;
+      }   
+    }
+    else{
+      if( waitid[procs[i].pid] == proc->pid + 114514){
+        procs[i].status = READY;
+        insert_to_ready_queue(&procs[i]);
+        waitid[procs[i].pid] = -2;
+      }
+  }    
+  }
+    
+    
+}
+
+void reset_process(process* proc){
+  // init proc[i]'s vm space
+  proc->trapframe = (trapframe *)alloc_page();  //trapframe, used to save context
+  memset(proc->trapframe, 0, sizeof(trapframe));
+
+  // page directory
+  proc->pagetable = (pagetable_t)alloc_page();
+  memset((void *)proc->pagetable, 0, PGSIZE);
+
+  proc->kstack = (uint64)alloc_page() + PGSIZE;   //user kernel stack top
+  uint64 user_stack = (uint64)alloc_page();       //phisical address of user stack bottom
+  proc->trapframe->regs.sp = USER_STACK_TOP;  //virtual address of user stack top
+
+  // allocates a page to record memory regions (segments)
+  proc->mapped_info = (mapped_region*)alloc_page();
+  memset( proc->mapped_info, 0, PGSIZE );
+
+  // map user stack in userspace
+  user_vm_map((pagetable_t)proc->pagetable, USER_STACK_TOP - PGSIZE, PGSIZE,
+              user_stack, prot_to_type(PROT_WRITE | PROT_READ, 1));
+  proc->mapped_info[STACK_SEGMENT].va = USER_STACK_TOP - PGSIZE;
+  proc->mapped_info[STACK_SEGMENT].npages = 1;
+  proc->mapped_info[STACK_SEGMENT].seg_type = STACK_SEGMENT;
+
+  // map trapframe in user space (direct mapping as in kernel space).
+  user_vm_map((pagetable_t)proc->pagetable, (uint64)proc->trapframe, PGSIZE,
+          (uint64)proc->trapframe, prot_to_type(PROT_WRITE | PROT_READ, 0));
+  proc->mapped_info[CONTEXT_SEGMENT].va = (uint64)proc->trapframe;
+  proc->mapped_info[CONTEXT_SEGMENT].npages = 1;
+  proc->mapped_info[CONTEXT_SEGMENT].seg_type = CONTEXT_SEGMENT;
+
+  // map S-mode trap vector section in user space (direct mapping as in kernel space)
+  // we assume that the size of usertrap.S is smaller than a page.
+  user_vm_map((pagetable_t)proc->pagetable, (uint64)trap_sec_start, PGSIZE,
+          (uint64)trap_sec_start, prot_to_type(PROT_READ | PROT_EXEC, 0));
+  proc->mapped_info[SYSTEM_SEGMENT].va = (uint64)trap_sec_start;
+  proc->mapped_info[SYSTEM_SEGMENT].npages = 1;
+  proc->mapped_info[SYSTEM_SEGMENT].seg_type = SYSTEM_SEGMENT;
+
+
+  // initialize the process's heap manager
+  proc->user_heap.heap_top = USER_FREE_ADDRESS_START;
+  proc->user_heap.heap_bottom = USER_FREE_ADDRESS_START;
+  proc->user_heap.free_pages_count = 0;
+
+  // map user heap in userspace
+  proc->mapped_info[HEAP_SEGMENT].va = USER_FREE_ADDRESS_START;
+  proc->mapped_info[HEAP_SEGMENT].npages = 0;  // no pages are mapped to heap yet.
+  proc->mapped_info[HEAP_SEGMENT].seg_type = HEAP_SEGMENT;
+
+  proc->total_mapped_region = 4;
+
+  // initialize files_struct
+  proc->pfiles = init_proc_file_management_no_print();
 }

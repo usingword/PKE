@@ -10,7 +10,7 @@
 #include "vmm.h"
 #include "sched.h"
 #include "util/functions.h"
-
+#include "syscall.h"
 #include "spike_interface/spike_utils.h"
 
 //
@@ -65,7 +65,7 @@ void handle_user_page_fault(uint64 mcause, uint64 sepc, uint64 stval) {
 
       break;
     default:
-      sprint("unknown page fault.\n");
+      panic("unknown page fault.\n");
       break;
   }
 }

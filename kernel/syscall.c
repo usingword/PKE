@@ -35,6 +35,7 @@ ssize_t sys_user_print(const char* buf, size_t n) {
 ssize_t sys_user_exit(uint64 code) {
   sprint("User exit with code:%d.\n", code);
   // reclaim the current process, and reschedule. added @lab3_1
+  wakeup_parent( current );
   free_process( current );
   schedule();
   return 0;
@@ -213,6 +214,16 @@ ssize_t sys_user_unlink(char * vfn){
   return do_unlink(pfn);
 }
 
+
+ssize_t sys_user_exec(char * vfn1, char * vfn2){
+  char * pfn1 = (char*)user_va_to_pa((pagetable_t)(current->pagetable), (void*)vfn1);
+  char * pfn2 = (char*)user_va_to_pa((pagetable_t)(current->pagetable), (void*)vfn2);
+  return do_exec(pfn1, pfn2);
+}
+ssize_t sys_do_wait(int pid){
+  return wait_deal(pid);
+}
+
 //
 // [a0]: the syscall number; [a1] ... [a7]: arguments to the syscalls.
 // returns the code of success, (e.g., 0 means success, fail for otherwise)
@@ -261,6 +272,10 @@ long do_syscall(long a0, long a1, long a2, long a3, long a4, long a5, long a6, l
       return sys_user_link((char *)a1, (char *)a2);
     case SYS_user_unlink:
       return sys_user_unlink((char *)a1);
+    case SYS_user_exec:
+      return sys_user_exec((char *)a1, (char *)a2);
+    case SYS_user_wait:
+      return sys_do_wait(a1);
     default:
       panic("Unknown syscall %ld \n", a0);
   }

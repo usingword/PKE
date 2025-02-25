@@ -5,9 +5,11 @@
 
 int main(int argc, char *argv[]) {
   char *new_dir = argv[0];
+  // printu("mkdir: %s\n", new_dir);
   printu("\n======== mkdir command ========\n");
 
   mkdir_u(new_dir);
+  // printu("mkdir: %x\n", new_dir);
   printu("mkdir: %s\n", new_dir);
 
   exit(0);

@@ -8,5 +8,6 @@
 
 void insert_to_ready_queue( process* proc );
 void schedule();
-
+// void wakeup_parent(process* proc);
+// void insert_to_block_queue(process* proc);
 #endif

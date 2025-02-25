@@ -14,7 +14,8 @@
 #include "spike_interface/spike_utils.h"
 #include "util/functions.h"
 #include "util/string.h"
-
+#include "elf.h"
+#include "sched.h"
 //
 // initialize file system
 //
@@ -49,7 +50,17 @@ proc_file_management *init_proc_file_management(void) {
   sprint("FS: created a file management struct for a process.\n");
   return pfiles;
 }
+proc_file_management *init_proc_file_management_no_print(void) {
+  proc_file_management *pfiles = (proc_file_management *)alloc_page();
+  pfiles->cwd = vfs_root_dentry; // by default, cwd is the root
+  pfiles->nfiles = 0;
 
+  for (int fd = 0; fd < MAX_FILES; ++fd)
+    pfiles->opened_files[fd].status = FD_NONE;
+
+  // sprint("FS: created a file management struct for a process.\n");
+  return pfiles;
+}
 //
 // reclaim the open-file management data structure of a process.
 // note: this function is not used as PKE does not actually reclaim a process.
@@ -220,4 +231,12 @@ int do_link(char *oldpath, char *newpath) {
 //
 int do_unlink(char *path) {
   return vfs_unlink(path);
+}
+
+int do_exec(char *path,char *value) {
+  reset_process(current);
+  exec_elf(current,path, value);
+
+  switch_to(current);
+  return 0;
 }

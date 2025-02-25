@@ -167,3 +167,10 @@ int unlink_u(const char *fn){
 int close(int fd) {
   return do_user_call(SYS_user_close, fd, 0, 0, 0, 0, 0, 0);
 }
+
+int exec(const char *fn1,const char *fn2 ){
+  return do_user_call(SYS_user_exec, (uint64)fn1, (uint64)fn2, 0, 0, 0, 0, 0);
+}
+int wait(int n){
+  return do_user_call(SYS_user_wait, n, 0, 0, 0, 0, 0, 0);
+}
